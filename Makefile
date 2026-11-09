@@ -3,7 +3,7 @@ TPTP_HOME ?= /home/tptp
 JJPARSER = ./JJParser
 
 CC = gcc 
-CFLAGS = -Wall -Wno-format-overflow -I/usr/include/x86_64-linux-gnu -I$(JJPARSER) -D TPTP_HOME=\"$(TPTP_HOME)\"
+CFLAGS = -O2 -Wall -Wno-format-overflow -I/usr/include/x86_64-linux-gnu -I$(JJPARSER) -D TPTP_HOME=\"$(TPTP_HOME)\"
 LFLAGS = -lcurl -lm -L/usr/lib/x86_64-linux-gnu
 #----x86_64-linux-gnu for bits/libc-header-start.h and curl/curl.h
 
@@ -15,7 +15,7 @@ install: all
 	mv tptp4X $(TPTP_HOME)/ServiceTools/tptp4X
 
 tptp4X: $(OBJS) tptp4X.o AddEquality.o FOFify.o NumberNames.o Randomize.o Makefile
-	$(CC) $(CFLAGS) -O6 -o $@ $(OBJS) tptp4X.o AddEquality.o FOFify.o NumberNames.o Randomize.o $(LFLAGS)
+	$(CC) $(CFLAGS) -o $@ $(OBJS) tptp4X.o AddEquality.o FOFify.o NumberNames.o Randomize.o $(LFLAGS)
 
 .c.o:
 	$(CC) $(CFLAGS) -c -o $*.o $*.c

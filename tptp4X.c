@@ -156,7 +156,7 @@ Options->Format != oldtptp) {
                 printf("    add_equality  - adds all axioms of equality\n");
                 printf("        :rstfp    - adds selected axioms of equality\n");
                 printf("    fofify -V     - make universally quantified fof\n");
-                printf("    fofify:! -V   - universally quantify fof\n");
+                printf("    fofify:! -V   - make universally quantified fof\n");
                 printf("    noint         - rename integers to constants\n");
                 printf("    donum         - convert numbers to distinct objects\n");
                 printf("    shorten       - rename symbols to short meaningless names\n");
