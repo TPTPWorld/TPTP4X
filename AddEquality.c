@@ -72,39 +72,74 @@ LISTNODE MakeTransitivity(SyntaxType Syntax,SIGNATURE Signature) {
     return(ParseStringOfFormulae(Axiom,Signature,0,NULL));
 }
 //-------------------------------------------------------------------------------------------------
+//----Report and stop if an equality axiom will not fit in a SuperString
+void EqualityAxiomTooLong(char * Symbol) {
+
+    static String ErrorMessage;
+
+    snprintf(ErrorMessage,sizeof(ErrorMessage),
+"Symbol %.200s%s is too long to make its equality axioms",Symbol,strlen(Symbol) > 200 ? "..." : "");
+    ReportError("InputError",ErrorMessage,1);
+}
+//-------------------------------------------------------------------------------------------------
+//----Append to a SuperString, stopping if it will not fit
+void AppendToSuperString(char * Buffer,char * Text,char * Symbol) {
+
+    if (strlen(Buffer) + strlen(Text) >= SUPERSTRINGLENGTH) {
+        EqualityAxiomTooLong(Symbol);
+    }
+    strcat(Buffer,Text);
+}
+//-------------------------------------------------------------------------------------------------
 void MakeTermSubstitutionPair(char * Symbol,int Arity,int Position,
-String TermX,String TermY,String Variables) {
+SuperString TermX,SuperString TermY,SuperString Variables) {
 
     String IndexString;
     int Index;
 
-    sprintf(TermX,"%s(",Symbol);
-    sprintf(TermY,"%s(",Symbol);
+    if (snprintf(TermX,SUPERSTRINGLENGTH,"%s(",Symbol) >= SUPERSTRINGLENGTH) {
+        EqualityAxiomTooLong(Symbol);
+    }
+    strcpy(TermY,TermX);
     strcpy(Variables,"");
     for (Index=1;Index <= Arity;Index++) {
         if (Index > 1) {
-            strcat(TermX,",");
-            strcat(TermY,",");
-            strcat(Variables,",");
+            AppendToSuperString(TermX,",",Symbol);
+            AppendToSuperString(TermY,",",Symbol);
+            AppendToSuperString(Variables,",",Symbol);
         }
         if (Index == Position) {
-            strcat(TermX,"X");
-            strcat(TermY,"Y");
-            strcat(Variables,"X,Y");
+            AppendToSuperString(TermX,"X",Symbol);
+            AppendToSuperString(TermY,"Y",Symbol);
+            AppendToSuperString(Variables,"X,Y",Symbol);
         } else {
-            strcat(TermX,"Z");
-            strcat(TermY,"Z");
-            strcat(Variables,"Z");
-            sprintf(IndexString,"%d",Index);
-            strcat(TermX,IndexString);
-            strcat(TermY,IndexString);
-            strcat(Variables,IndexString);
+            snprintf(IndexString,sizeof(IndexString),"Z%d",Index);
+            AppendToSuperString(TermX,IndexString,Symbol);
+            AppendToSuperString(TermY,IndexString,Symbol);
+            AppendToSuperString(Variables,IndexString,Symbol);
         }
     }
-    strcat(TermX,")");
-    strcat(TermY,")");
+    AppendToSuperString(TermX,")",Symbol);
+    AppendToSuperString(TermY,")",Symbol);
 
 //DEBUG printf("pair %d of %d for %s are ==%s==%s==\n",Position,Arity,Symbol,TermX,TermY);
+}
+//-------------------------------------------------------------------------------------------------
+//----Make the axiom name, without the symbol's quotes if it is single quoted
+void MakeSubstitutionAxiomName(char * Symbol,int Position,SuperString AxiomName) {
+
+    int Length;
+
+    if (Symbol[0] != '\'') {
+        Length = snprintf(AxiomName,SUPERSTRINGLENGTH,"%s_substitution_%d",Symbol,Position);
+    } else {
+//----Copy without trailing single quote
+        Length = snprintf(AxiomName,SUPERSTRINGLENGTH,"%.*s_substitution_%d'",
+(int)strlen(Symbol) - 1,Symbol,Position);
+    }
+    if (Length >= SUPERSTRINGLENGTH) {
+        EqualityAxiomTooLong(Symbol);
+    }
 }
 //-------------------------------------------------------------------------------------------------
 LISTNODE MakeFunctionSubstitution(char * Symbol,int Arity,int Position,SyntaxType Syntax,
@@ -113,29 +148,22 @@ SIGNATURE Signature) {
     SuperString Axiom;
     SuperString TermX,TermY,Variables;
     SuperString AxiomName;
-    SuperString TransformedSymbol;
+    int Length;
 
-    strcpy(TransformedSymbol,"");
- 
     MakeTermSubstitutionPair(Symbol,Arity,Position,TermX,TermY,Variables);
+    MakeSubstitutionAxiomName(Symbol,Position,AxiomName);
 
-    if (Symbol[0] != '\'') {
-        sprintf(AxiomName,"%s_substitution_%d",Symbol,Position);
-    }
-    else {
-        strncat(TransformedSymbol,Symbol,strlen(Symbol) - 1); // Copy without trailing single quote
-        sprintf(AxiomName,"%s_substitution_%d'",TransformedSymbol,Position);
-    }
-
+    Length = 0;
     if (Syntax == tptp_fof) {
-        sprintf(Axiom,"fof(%s,axiom,\n    (! [%s] : ( (X = Y) => (",AxiomName,Variables);
-        strcat(Axiom,TermX);
-        strcat(Axiom," = ");
-        strcat(Axiom,TermY);
-        strcat(Axiom,")))).");
+        Length = snprintf(Axiom,sizeof(Axiom),
+"fof(%s,axiom,\n    (! [%s] : ( (X = Y) => (%s = %s)))).",AxiomName,Variables,TermX,TermY);
     }
     if (Syntax == tptp_cnf) {
-        sprintf(Axiom,"cnf(%s,axiom,\n    ((X != Y) | (%s = %s))).",AxiomName,TermX,TermY);
+        Length = snprintf(Axiom,sizeof(Axiom),"cnf(%s,axiom,\n    ((X != Y) | (%s = %s))).",
+AxiomName,TermX,TermY);
+    }
+    if (Length >= (int)sizeof(Axiom)) {
+        EqualityAxiomTooLong(Symbol);
     }
 //DEBUG printf("The string axiom is ==%s==\n",Axiom);
 
@@ -145,28 +173,25 @@ SIGNATURE Signature) {
 LISTNODE MakePredicateSubstitution(char * Symbol,int Arity,int Position,
 SyntaxType Syntax,SIGNATURE Signature) {
 
-    String Axiom;
-    String TermX,TermY,Variables;
-    String AxiomName;
-    String TransformedSymbol;
-
-    strcpy(TransformedSymbol,"");
+    SuperString Axiom;
+    SuperString TermX,TermY,Variables;
+    SuperString AxiomName;
+    int Length;
 
     MakeTermSubstitutionPair(Symbol,Arity,Position,TermX,TermY,Variables);
+    MakeSubstitutionAxiomName(Symbol,Position,AxiomName);
 
-    if (Symbol[0] != '\'') {
-        sprintf(AxiomName,"%s_substitution_%d",Symbol,Position);
-    }
-    else {
-        strncat(TransformedSymbol,Symbol,strlen(Symbol) - 1); // Copy without trailing single quote
-        sprintf(AxiomName,"%s_substitution_%d'",TransformedSymbol,Position);
-    }
-
+    Length = 0;
     if (Syntax == tptp_fof) {
-        sprintf(Axiom,"fof(%s,axiom,\n    (![%s] : ( ((X = Y) & %s ) => %s))).",AxiomName,Variables,TermX,TermY);
+        Length = snprintf(Axiom,sizeof(Axiom),
+"fof(%s,axiom,\n    (![%s] : ( ((X = Y) & %s ) => %s))).",AxiomName,Variables,TermX,TermY);
     }
     if (Syntax == tptp_cnf) {
-        sprintf(Axiom,"cnf(%s,axiom,\n    ((X != Y) | ~%s | %s)).",AxiomName,TermX,TermY);
+        Length = snprintf(Axiom,sizeof(Axiom),"cnf(%s,axiom,\n    ((X != Y) | ~%s | %s)).",
+AxiomName,TermX,TermY);
+    }
+    if (Length >= (int)sizeof(Axiom)) {
+        EqualityAxiomTooLong(Symbol);
     }
 //DEBUG printf("The string axiom is ==%s==\n",Axiom);
 

@@ -1,7 +1,7 @@
 #!/bin/tcsh
 
-set TPTP4X="/exp/home/tptp/ServiceTools/TPTP4XDir/tptp4X"
-set BNFParser="/exp/home/tptp/TPTP/SyntaxBNF/SyntaxBNF-yl-parser-verbose"
+set TPTP4X="/home/tptp/ServiceTools/TPTP4XDir/tptp4X"
+set BNFParser="/home/tptp/TPTP/SyntaxBNF/SyntaxBNF-yl-parser-verbose"
 
 set KeepAllFiles=0
 set KeepFailedFiles=0
